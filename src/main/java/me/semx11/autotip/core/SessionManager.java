@@ -1,15 +1,6 @@
 package me.semx11.autotip.core;
 
 import com.google.gson.JsonObject;
-import com.mojang.authlib.GameProfile;
-import java.io.IOException;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
-import java.util.List;
-import java.util.Queue;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import me.semx11.autotip.Autotip;
 import me.semx11.autotip.api.SessionKey;
 import me.semx11.autotip.api.reply.impl.KeepAliveReply;
@@ -23,14 +14,22 @@ import me.semx11.autotip.api.request.impl.LogoutRequest;
 import me.semx11.autotip.api.request.impl.TipRequest;
 import me.semx11.autotip.chat.MessageUtil;
 import me.semx11.autotip.core.TaskManager.TaskType;
-import me.semx11.autotip.event.impl.EventClientConnection;
 import me.semx11.autotip.stats.StatsRange;
 import me.semx11.autotip.util.ErrorReport;
 import me.semx11.autotip.util.HashUtil;
 import me.semx11.autotip.util.VersionInfo;
-import net.minecraft.util.Session;
-import org.apache.commons.lang3.StringUtils;
-import org.apache.http.HttpStatus;
+import net.minecraft.client.Minecraft;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.stream.Collectors;
+
 
 public class SessionManager {
 
@@ -104,22 +103,23 @@ public class SessionManager {
     }
 
     public void login() {
-        Session session = autotip.getMinecraft().getSession();
-        GameProfile profile = session.getProfile();
+        Minecraft client = autotip.getMinecraft();
+        String username = client.getUser().getName();
+        String uuid = client.getUser().getProfileId().toString().replace("-", "");
+        String token = client.getUser().getAccessToken();
 
-        String uuid = profile.getId().toString().replace("-", "");
         String serverHash = HashUtil.hash(uuid + HashUtil.getNextSalt());
 
-        int statusCode = this.authenticate(session.getToken(), uuid, serverHash);
+        int statusCode = this.authenticate(token, uuid, serverHash);
         if (statusCode / 100 != 2) {
             messageUtil.send("&cError {} during authentication: Session servers down?", statusCode);
             return;
         }
 
         StatsRange all = autotip.getStatsManager().getAll();
-        LoginRequest request = LoginRequest.of(autotip, profile, serverHash, all.getTipsTotalInt());
+        LoginRequest request = LoginRequest.of(autotip, username, uuid, serverHash, all.getTipsTotalInt());
 
-        long lastLogin = autotip.getEvent(EventClientConnection.class).getLastLogin();
+        long lastLogin = autotip.getEventClientConnection().getLastLogin();
         long delay = lastLogin + 5000 - System.currentTimeMillis();
         delay /= 1000;
 
@@ -180,7 +180,7 @@ public class SessionManager {
         if (r.isSuccess()) {
             tipQueue.addAll(r.getTips());
             Autotip.LOGGER.info("Current tip queue: {}",
-                    StringUtils.join(tipQueue.iterator(), ", "));
+                    tipQueue.stream().map(Tip::toString).collect(Collectors.joining(", ")));
         } else {
             tipQueue.addAll(TipReply.getDefault().getTips());
             Autotip.LOGGER.info("Failed to fetch tip queue, tipping 'all' instead.");
@@ -226,7 +226,7 @@ public class SessionManager {
             return conn.getResponseCode();
         } catch (IOException e) {
             ErrorReport.reportException(e);
-            return HttpStatus.SC_BAD_REQUEST;
+            return 400;
         }
     }
 

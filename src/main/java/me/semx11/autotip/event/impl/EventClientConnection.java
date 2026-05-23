@@ -4,31 +4,13 @@ import me.semx11.autotip.Autotip;
 import me.semx11.autotip.core.SessionManager;
 import me.semx11.autotip.core.TaskManager;
 import me.semx11.autotip.core.TaskManager.TaskType;
-import me.semx11.autotip.event.Event;
-import me.semx11.autotip.universal.ReflectionUtil;
-import me.semx11.autotip.universal.UniversalUtil;
-import me.semx11.autotip.util.ErrorReport;
-import net.minecraft.client.gui.GuiPlayerTabOverlay;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-import net.minecraftforge.fml.common.network.FMLNetworkEvent.ClientConnectedToServerEvent;
-import net.minecraftforge.fml.common.network.FMLNetworkEvent.ClientDisconnectionFromServerEvent;
+import me.semx11.autotip.mixin.PlayerTabOverlayAccessor;
+import net.minecraft.client.gui.components.PlayerTabOverlay;
+import net.minecraft.network.chat.Component;
 
-import java.lang.reflect.Field;
+import java.net.InetSocketAddress;
 
-public class EventClientConnection implements Event {
-
-    private static Field HEADER_FIELD;
-
-    static {
-        try {
-            HEADER_FIELD = ReflectionUtil
-                    .findField(ReflectionUtil.findClazz("net.labymod.core_implementation.mc18.gui.ModPlayerTabOverlay"),
-                            "header");
-        } catch (Exception e) {
-            HEADER_FIELD = ReflectionUtil
-                    .findField(GuiPlayerTabOverlay.class, "field_175256_i", "header");
-        }
-    }
+public class EventClientConnection {
 
     private final Autotip autotip;
     private final String hypixelHeader;
@@ -49,38 +31,29 @@ public class EventClientConnection implements Event {
         return lastLogin;
     }
 
-    public Object getHeader() {
-        try {
-            return HEADER_FIELD.get(autotip.getMinecraft().ingameGUI.getTabList());
-        } catch (IllegalAccessException | NullPointerException e) {
-            ErrorReport.reportException(e);
+    public Component getHeader() {
+        PlayerTabOverlay tabList = autotip.getMinecraft().gui.getTabList();
+        if (tabList == null) {
             return null;
         }
+        return ((PlayerTabOverlayAccessor) tabList).getHeader();
     }
 
-    private void resetHeader() {
-        try {
-            HEADER_FIELD.set(autotip.getMinecraft().ingameGUI.getTabList(), null);
-        } catch (IllegalAccessException e) {
-            ErrorReport.reportException(e);
-        }
-    }
-
-    @SubscribeEvent
-    public void playerLoggedIn(ClientConnectedToServerEvent event) {
+    public void onJoin(InetSocketAddress remoteAddress) {
         TaskManager taskManager = autotip.getTaskManager();
         SessionManager manager = autotip.getSessionManager();
 
         autotip.getMessageUtil().clearQueues();
 
-        this.serverIp = UniversalUtil.getRemoteAddress(event).toString().toLowerCase();
+        this.serverIp = remoteAddress.getHostString().toLowerCase();
         this.lastLogin = System.currentTimeMillis();
 
         taskManager.getExecutor().execute(() -> {
-            Object header;
+            Component header;
             int attempts = 0;
             while ((header = this.getHeader()) == null) {
                 if (attempts > 15) {
+                    Autotip.LOGGER.warn("[Autotip] Timed out waiting for tab header");
                     return;
                 }
                 try {
@@ -90,25 +63,28 @@ public class EventClientConnection implements Event {
                 attempts++;
             }
 
-            if (UniversalUtil.getUnformattedText(header).equals(hypixelHeader)) {
+            String headerText = header.getString();
+            Autotip.LOGGER.info("[Autotip] Header: '{}' | Expected: '{}'",
+                    headerText, hypixelHeader);
+            if (headerText.equals(hypixelHeader)) {
+                Autotip.LOGGER.info("[Autotip] Hypixel detected!");
                 manager.setOnHypixel(true);
                 if (autotip.getConfig().isEnabled()) {
                     taskManager.executeTask(TaskType.LOGIN, manager::login);
                     taskManager.schedule(manager::checkVersions, 5);
                 }
             } else {
+                Autotip.LOGGER.info("[Autotip] Not Hypixel, header mismatch");
                 manager.setOnHypixel(false);
             }
         });
     }
 
-    @SubscribeEvent
-    public void playerLoggedOut(ClientDisconnectionFromServerEvent event) {
+    public void onLeave() {
         TaskManager taskManager = autotip.getTaskManager();
         SessionManager manager = autotip.getSessionManager();
         manager.setOnHypixel(false);
         taskManager.executeTask(TaskType.LOGOUT, manager::logout);
-        this.resetHeader();
     }
 
 }

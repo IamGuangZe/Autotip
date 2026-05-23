@@ -16,12 +16,6 @@ out
 # gradle
 build
 .gradle
-gradle/
-gradlew
-gradlew.bat
-
-# forge
-*.txt
 
 # other
 eclipse

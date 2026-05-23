@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "autotip",
+  "version": "${version}",
+  "name": "Autotip",
+  "description": "Autotipper for mc.hypixel.net. Type /autotip in-game to get started.",
+  "authors": [
+    "Semx11",
+    "2Pi",
+    "Sk1er"
+  ],
+  "contact": {
+    "homepage": "https://autotip.pro"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "me.semx11.autotip.Autotip"
+    ]
+  },
+  "mixins": [
+    "autotip.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": "*",
+    "minecraft": "${minecraft_version}"
+  }
+}

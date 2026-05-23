@@ -1,17 +1,14 @@
 package me.semx11.autotip.util;
 
 import com.google.gson.JsonObject;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
+import me.semx11.autotip.Autotip;
+import me.semx11.autotip.event.impl.EventClientConnection;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.*;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import me.semx11.autotip.Autotip;
-import me.semx11.autotip.event.impl.EventClientConnection;
-import net.minecraftforge.common.ForgeVersion;
-import org.apache.commons.io.IOUtils;
-import org.apache.commons.lang3.exception.ExceptionUtils;
 
 public class ErrorReport {
 
@@ -31,17 +28,20 @@ public class ErrorReport {
             conn.setDoOutput(true);
 
             JsonObjectBuilder builder = JsonObjectBuilder.newBuilder()
-                    .addString("username", autotip.getGameProfile().getName())
-                    .addString("uuid", autotip.getGameProfile().getId())
+                    .addString("username", autotip.getPlayerUsername())
+                    .addString("uuid", autotip.getPlayerUuid())
                     .addString("v", autotip.getVersion())
                     .addString("mc", autotip.getMcVersion())
                     .addString("os", System.getProperty("os.name"))
-                    .addString("forge", ForgeVersion.getVersion())
-                    .addString("stackTrace", ExceptionUtils.getStackTrace(t))
+                    .addString("fabric", FabricLoader.getInstance()
+                            .getModContainer("fabricloader")
+                            .map(c -> c.getMetadata().getVersion().getFriendlyString())
+                            .orElse("unknown"))
+                    .addString("stackTrace", getStackTrace(t))
                     .addNumber("time", System.currentTimeMillis());
 
             if (autotip.isInitialized()) {
-                EventClientConnection event = autotip.getEvent(EventClientConnection.class);
+                EventClientConnection event = autotip.getEventClientConnection();
                 builder.addString("sessionKey", autotip.getSessionManager().getKey())
                         .addString("serverIp", event.getServerIp());
             }
@@ -63,13 +63,19 @@ public class ErrorReport {
             } else {
                 input = conn.getErrorStream();
             }
-            String json = IOUtils.toString(input, StandardCharsets.UTF_8);
+            String json = new String(input.readAllBytes(), StandardCharsets.UTF_8);
             Autotip.LOGGER.info("Error JSON: " + json);
 
         } catch (IOException e) {
-            // Hmm... what would happen if I were to report this one?
             e.printStackTrace();
         }
+    }
+
+    private static String getStackTrace(Throwable t) {
+        StringWriter sw = new StringWriter();
+        PrintWriter pw = new PrintWriter(sw);
+        t.printStackTrace(pw);
+        return sw.toString();
     }
 
     private static class JsonObjectBuilder {

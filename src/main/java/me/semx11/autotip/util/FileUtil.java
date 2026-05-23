@@ -1,18 +1,18 @@
 package me.semx11.autotip.util;
 
-import static java.time.format.DateTimeFormatter.ISO_LOCAL_DATE;
+import me.semx11.autotip.Autotip;
+import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Objects;
-import me.semx11.autotip.Autotip;
-import org.apache.commons.io.FilenameUtils;
+
+import static java.time.format.DateTimeFormatter.ISO_LOCAL_DATE;
 
 public class FileUtil {
 
@@ -24,8 +24,9 @@ public class FileUtil {
     private LocalDate firstDate;
 
     public FileUtil(Autotip autotip) {
-        this.userDir = this.getRawPath("mods/autotip/" + autotip.getGameProfile().getId());
-        this.statsDir = this.getPath("stats");
+        Path configDir = FabricLoader.getInstance().getConfigDir();
+        this.userDir = configDir.resolve("autotip");
+        this.statsDir = this.userDir.resolve("stats");
     }
 
     public void createDirectories() throws IOException {
@@ -87,7 +88,9 @@ public class FileUtil {
     }
 
     private LocalDate getDateFromPath(Path path) {
-        String name = FilenameUtils.getBaseName(path.getFileName().toString());
+        String fileName = path.getFileName().toString();
+        int dotIndex = fileName.lastIndexOf('.');
+        String name = dotIndex > 0 ? fileName.substring(0, dotIndex) : fileName;
         try {
             return LocalDate.parse(name);
         } catch (DateTimeParseException e) {
@@ -109,10 +112,6 @@ public class FileUtil {
 
     private Path getPath(Path directory, String path) {
         return directory.resolve(this.separator(path));
-    }
-
-    private Path getRawPath(String path) {
-        return Paths.get(this.separator(path));
     }
 
     private String separator(String s) {

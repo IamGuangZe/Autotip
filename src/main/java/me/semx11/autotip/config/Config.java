@@ -1,6 +1,11 @@
 package me.semx11.autotip.config;
 
 import com.google.gson.JsonSyntaxException;
+import me.semx11.autotip.Autotip;
+import me.semx11.autotip.chat.MessageOption;
+import me.semx11.autotip.gson.exclusion.Exclude;
+import me.semx11.autotip.util.FileUtil;
+
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -8,12 +13,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Locale;
-import javax.annotation.CheckReturnValue;
-import me.semx11.autotip.Autotip;
-import me.semx11.autotip.chat.MessageOption;
-import me.semx11.autotip.gson.exclusion.Exclude;
-import me.semx11.autotip.util.FileUtil;
-import org.apache.commons.io.FileUtils;
 
 public class Config {
 
@@ -35,13 +34,11 @@ public class Config {
         return enabled;
     }
 
-    @CheckReturnValue
     public Config setEnabled(boolean enabled) {
         this.enabled = enabled;
         return this;
     }
 
-    @CheckReturnValue
     public Config toggleEnabled() {
         this.enabled = !this.enabled;
         return this;
@@ -51,7 +48,6 @@ public class Config {
         return locale;
     }
 
-    @CheckReturnValue
     public Config setLocale(Locale locale) {
         this.locale = locale;
         return this;
@@ -61,13 +57,11 @@ public class Config {
         return messageOption;
     }
 
-    @CheckReturnValue
     public Config nextMessageOption() {
         this.messageOption = messageOption.next();
         return this;
     }
 
-    @CheckReturnValue
     public Config setMessageOption(MessageOption messageOption) {
         this.messageOption = messageOption;
         return this;
@@ -75,8 +69,9 @@ public class Config {
 
     public Config save() {
         try {
+            Files.createDirectories(configFile.toPath().getParent());
             String json = autotip.getGson().toJson(this);
-            FileUtils.writeStringToFile(configFile, json, StandardCharsets.UTF_8);
+            Files.writeString(configFile.toPath(), json, StandardCharsets.UTF_8);
         } catch (IOException e) {
             Autotip.LOGGER.error("Could not write config to " + configFile, e);
         }
@@ -85,7 +80,7 @@ public class Config {
 
     public Config load() {
         try {
-            String json = FileUtils.readFileToString(configFile);
+            String json = Files.readString(configFile.toPath());
             return this.merge(autotip.getGson().fromJson(json, Config.class)).save();
         } catch (FileNotFoundException e) {
             Autotip.LOGGER.info("config.at does not exist, creating...");
@@ -100,7 +95,6 @@ public class Config {
     public Config migrate() {
         FileUtil fileUtil = autotip.getFileUtil();
 
-        // Check if legacy config file exists
         File legacyFile = fileUtil.getFile("options.at");
         if (!legacyFile.exists()) {
             return this;
@@ -119,7 +113,6 @@ public class Config {
                 this.messageOption = MessageOption.SHOWN;
             }
 
-            // Deletes old file to complete migration
             fileUtil.delete(legacyFile);
 
             return this.save();

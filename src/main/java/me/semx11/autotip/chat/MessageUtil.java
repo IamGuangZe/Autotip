@@ -1,11 +1,12 @@
 package me.semx11.autotip.chat;
 
 import com.google.common.collect.Queues;
-import java.util.Queue;
 import me.semx11.autotip.Autotip;
 import me.semx11.autotip.universal.UniversalUtil;
 import me.semx11.autotip.util.StringUtil;
 import net.minecraft.client.Minecraft;
+
+import java.util.Queue;
 
 public class MessageUtil {
 
@@ -37,7 +38,11 @@ public class MessageUtil {
     }
 
     public String getKey(String key) {
-        return autotip.getLocaleHolder().getKey(key);
+        LocaleHolder holder = autotip.getLocaleHolder();
+        if (holder == null) {
+            return "<" + key + ">";
+        }
+        return holder.getKey(key);
     }
 
     public void send(String msg, Object... params) {
@@ -67,7 +72,10 @@ public class MessageUtil {
     public void sendCommand(String command) {
         if (this.isPlayerLoaded()) {
             this.flushQueues();
-            autotip.getMinecraft().thePlayer.sendChatMessage(command);
+            Minecraft client = autotip.getMinecraft();
+            if (client.player != null) {
+                client.getConnection().sendChat(command);
+            }
         } else {
             cmdQueue.add(command);
             Autotip.LOGGER.info("Queued command: " + command);
@@ -91,8 +99,8 @@ public class MessageUtil {
     }
 
     private boolean isPlayerLoaded() {
-        Minecraft minecraft = autotip.getMinecraft();
-        return minecraft != null && minecraft.thePlayer != null;
+        Minecraft client = autotip.getMinecraft();
+        return client != null && client.player != null;
     }
 
 }

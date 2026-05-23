@@ -6,13 +6,10 @@ import com.google.gson.JsonParseException;
 import me.semx11.autotip.Autotip;
 import me.semx11.autotip.api.reply.Reply;
 import me.semx11.autotip.api.request.Request;
-import me.semx11.autotip.gson.adapter.impl.LocaleAdapter;
-import me.semx11.autotip.gson.adapter.impl.PatternAdapter;
-import me.semx11.autotip.gson.adapter.impl.SessionKeyAdapter;
-import me.semx11.autotip.gson.adapter.impl.VersionAdapter;
+import me.semx11.autotip.gson.adapter.impl.*;
+import me.semx11.autotip.gson.exclusion.AnnotationExclusionStrategy;
 import me.semx11.autotip.util.ErrorReport;
 import me.semx11.autotip.util.Version;
-import org.apache.commons.io.IOUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -20,6 +17,7 @@ import java.lang.reflect.Type;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -27,10 +25,12 @@ import java.util.regex.Pattern;
 public class RequestHandler {
 
     private static final Gson GSON = new GsonBuilder()
+            .registerTypeAdapter(LocalDate.class, new LocalDateAdapter())
             .registerTypeAdapter(Locale.class, new LocaleAdapter())
             .registerTypeAdapter(Pattern.class, new PatternAdapter())
             .registerTypeAdapter(SessionKey.class, new SessionKeyAdapter())
             .registerTypeAdapter(Version.class, new VersionAdapter())
+            .setExclusionStrategies(new AnnotationExclusionStrategy())
             .create();
 
     private static Autotip autotip;
@@ -51,7 +51,7 @@ public class RequestHandler {
             } else {
                 input = conn.getErrorStream();
             }
-            json = IOUtils.toString(input, StandardCharsets.UTF_8);
+            json = new String(input.readAllBytes(), StandardCharsets.UTF_8);
             Autotip.LOGGER.debug(request.getType() + " JSON: " + json);
 
             Reply reply = GSON.fromJson(json, (Type) request.getType().getReplyClass());

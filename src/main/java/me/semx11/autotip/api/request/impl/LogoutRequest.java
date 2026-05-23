@@ -1,6 +1,5 @@
 package me.semx11.autotip.api.request.impl;
 
-import java.util.Optional;
 import me.semx11.autotip.api.GetBuilder;
 import me.semx11.autotip.api.RequestHandler;
 import me.semx11.autotip.api.RequestType;
@@ -8,7 +7,9 @@ import me.semx11.autotip.api.SessionKey;
 import me.semx11.autotip.api.reply.Reply;
 import me.semx11.autotip.api.reply.impl.LogoutReply;
 import me.semx11.autotip.api.request.Request;
-import org.apache.http.client.methods.HttpUriRequest;
+
+import java.net.URI;
+import java.util.Optional;
 
 public class LogoutRequest implements Request<LogoutReply> {
 
@@ -24,11 +25,11 @@ public class LogoutRequest implements Request<LogoutReply> {
 
     @Override
     public LogoutReply execute() {
-        HttpUriRequest request = GetBuilder.of(this)
+        URI uri = GetBuilder.of(this)
                 .addParameter("key", this.sessionKey)
                 .build();
 
-        Optional<Reply> optional = RequestHandler.getReply(this, request.getURI());
+        Optional<Reply> optional = RequestHandler.getReply(this, uri);
         return optional
                 .map(reply -> (LogoutReply) reply)
                 .orElseGet(() -> new LogoutReply(false));

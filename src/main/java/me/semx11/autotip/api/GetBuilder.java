@@ -1,17 +1,21 @@
 package me.semx11.autotip.api;
 
 import me.semx11.autotip.api.request.Request;
-import org.apache.http.client.methods.HttpUriRequest;
-import org.apache.http.client.methods.RequestBuilder;
+
+import java.io.UnsupportedEncodingException;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 
 public class GetBuilder {
 
     private static final String BASE_URL = "https://api.autotip.pro/";
 
-    private final RequestBuilder builder;
+    private final StringBuilder urlBuilder;
 
     private GetBuilder(Request request) {
-        this.builder = RequestBuilder.get().setUri(BASE_URL + request.getType().getEndpoint());
+        this.urlBuilder = new StringBuilder(BASE_URL + request.getType().getEndpoint());
     }
 
     public static GetBuilder of(Request request) {
@@ -19,12 +23,27 @@ public class GetBuilder {
     }
 
     public GetBuilder addParameter(String key, Object value) {
-        this.builder.addParameter(key, String.valueOf(value));
+        if (urlBuilder.indexOf("?") < 0) {
+            urlBuilder.append("?");
+        } else {
+            urlBuilder.append("&");
+        }
+        try {
+            urlBuilder.append(URLEncoder.encode(key, StandardCharsets.UTF_8.name()));
+            urlBuilder.append("=");
+            urlBuilder.append(URLEncoder.encode(String.valueOf(value), StandardCharsets.UTF_8.name()));
+        } catch (UnsupportedEncodingException e) {
+            throw new RuntimeException(e);
+        }
         return this;
     }
 
-    public HttpUriRequest build() {
-        return this.builder.build();
+    public URI build() {
+        try {
+            return new URI(urlBuilder.toString());
+        } catch (URISyntaxException e) {
+            throw new RuntimeException(e);
+        }
     }
 
 }
